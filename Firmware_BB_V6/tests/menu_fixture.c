@@ -1,7 +1,7 @@
 #define test_main application_tests_not_run
 #include "app_fixture.c"
 #undef test_main
-static void turn(int steps){TIM2->CNT=(uint16_t)(TIM2->CNT-steps*PSU_ENCODER_COUNTS);run(0,5);}
+static void turn(int steps){TIM2->CNT=(uint16_t)(TIM2->CNT-steps*PSU_ENCODER_COUNTS);run(0,8);}
 static void open_menu(void){run(GPIO_PIN_4,1100);run(0,60);}
 static void command(const char *s){PsuApp_UsbRx((const uint8_t *)s,(uint32_t)strlen(s));run(0,5);}
 int test_main(void){

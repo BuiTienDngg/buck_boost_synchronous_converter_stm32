@@ -262,7 +262,7 @@ int test_main(void){
   ADC1->CR2|=ADC_CR2_CONT;run(0,160);PsuApp_Snapshot(&s);
   CHECK(s.discharge_state==PSU_D_ABORTED);check_idle();
   /* At 36 V the adaptive shot is much shorter than the 20 us cap. */
-  TIM2->CNT-=12400;run(0,3);vout_code=1942;run(0,160);tap(GPIO_PIN_13);
+  TIM2->CNT-=12400;run(0,8);vout_code=1942;run(0,160);tap(GPIO_PIN_13);
   PsuApp_Snapshot(&s);CHECK(s.control.voltage_set==36.0f && s.control.enabled);
   tap(GPIO_PIN_13);PsuApp_Snapshot(&s);CHECK(s.discharge_state==PSU_D_ACTIVE);
   CHECK(s.discharge_ticks>=190 && s.discharge_ticks<=196);
@@ -326,32 +326,32 @@ int test_main(void){
   tap(GPIO_PIN_7);PsuApp_Snapshot(&s);CHECK(s.control.current_set==8.0f);CHECK(!s.control.enabled);
   /* Reversed direction, digit selection and independent V/A selection. */
   CHECK(!s.edit_current && s.edit_digit==0);
-  TIM2->CNT-=4;run(0,3);PsuApp_Snapshot(&s);
+  TIM2->CNT-=4;run(0,8);PsuApp_Snapshot(&s);
   CHECK(s.control.voltage_set>12.009f && s.control.voltage_set<12.011f);
-  TIM2->CNT+=4;run(0,3);PsuApp_Snapshot(&s);CHECK(s.control.voltage_set>11.999f && s.control.voltage_set<12.001f);
+  TIM2->CNT+=4;run(0,8);PsuApp_Snapshot(&s);CHECK(s.control.voltage_set>11.999f && s.control.voltage_set<12.001f);
   tap(GPIO_PIN_4);PsuApp_Snapshot(&s);CHECK(!s.edit_current && s.edit_digit==1);
-  TIM2->CNT-=4;run(0,3);PsuApp_Snapshot(&s);CHECK(s.control.voltage_set>12.099f && s.control.voltage_set<12.101f);
-  tap(GPIO_PIN_4);TIM2->CNT-=4;run(0,3);PsuApp_Snapshot(&s);
+  TIM2->CNT-=4;run(0,8);PsuApp_Snapshot(&s);CHECK(s.control.voltage_set>12.099f && s.control.voltage_set<12.101f);
+  tap(GPIO_PIN_4);TIM2->CNT-=4;run(0,8);PsuApp_Snapshot(&s);
   CHECK(s.edit_digit==2 && s.control.voltage_set>13.099f && s.control.voltage_set<13.101f);
-  tap(GPIO_PIN_4);TIM2->CNT-=4;run(0,3);PsuApp_Snapshot(&s);
+  tap(GPIO_PIN_4);TIM2->CNT-=4;run(0,8);PsuApp_Snapshot(&s);
   CHECK(s.edit_digit==3 && s.control.voltage_set>23.099f && s.control.voltage_set<23.101f);
   tap(GPIO_PIN_8);PsuApp_Snapshot(&s);CHECK(s.edit_current && s.edit_digit==0);
-  TIM2->CNT+=4;run(0,3);PsuApp_Snapshot(&s);CHECK(s.control.current_set>7.989f && s.control.current_set<7.991f);
-  tap(GPIO_PIN_4);TIM2->CNT+=4;run(0,3);PsuApp_Snapshot(&s);CHECK(s.edit_current && s.edit_digit==1);
+  TIM2->CNT+=4;run(0,8);PsuApp_Snapshot(&s);CHECK(s.control.current_set>7.989f && s.control.current_set<7.991f);
+  tap(GPIO_PIN_4);TIM2->CNT+=4;run(0,8);PsuApp_Snapshot(&s);CHECK(s.edit_current && s.edit_digit==1);
   CHECK(s.control.current_set>7.889f && s.control.current_set<7.891f);
-  tap(GPIO_PIN_4);TIM2->CNT+=4;run(0,3);PsuApp_Snapshot(&s);
+  tap(GPIO_PIN_4);TIM2->CNT+=4;run(0,8);PsuApp_Snapshot(&s);
   CHECK(s.edit_digit==2 && s.control.current_set>6.889f && s.control.current_set<6.891f);
   tap(GPIO_PIN_4);PsuApp_Snapshot(&s);CHECK(s.edit_current && s.edit_digit==0);
   tap(GPIO_PIN_8);PsuApp_Snapshot(&s);CHECK(!s.edit_current && s.edit_digit==3);
   tap(GPIO_PIN_4);PsuApp_Snapshot(&s);CHECK(!s.edit_current && s.edit_digit==0);
   /* Counter wrap and partial counts still produce one detent, not a jump. */
-  TIM2->CNT=1;run(0,3);tap(GPIO_PIN_7);tap(GPIO_PIN_4); /* clear partial detent; select 0.1 V */
-  TIM2->CNT=65535;run(0,3);PsuApp_Snapshot(&s);CHECK(s.control.voltage_set>11.999f && s.control.voltage_set<12.001f);
-  TIM2->CNT=65533;run(0,3);PsuApp_Snapshot(&s);CHECK(s.control.voltage_set>12.099f && s.control.voltage_set<12.101f);
-  TIM2->CNT-=4000;run(0,3);PsuApp_Snapshot(&s);CHECK(s.control.voltage_set==36.0f);
-  TIM2->CNT+=8000;run(0,3);PsuApp_Snapshot(&s);CHECK(s.control.voltage_set>=1.5f && s.control.voltage_set<1.501f);
-  tap(GPIO_PIN_8);TIM2->CNT+=4000;run(0,3);PsuApp_Snapshot(&s);CHECK(s.control.current_set==0.05f);
-  TIM2->CNT-=8000;run(0,3);PsuApp_Snapshot(&s);CHECK(s.control.current_set==8.0f && !s.control.enabled);
+  TIM2->CNT=1;run(0,8);tap(GPIO_PIN_7);tap(GPIO_PIN_4); /* clear partial detent; select 0.1 V */
+  TIM2->CNT=65535;run(0,8);PsuApp_Snapshot(&s);CHECK(s.control.voltage_set>11.999f && s.control.voltage_set<12.001f);
+  TIM2->CNT=65533;run(0,8);PsuApp_Snapshot(&s);CHECK(s.control.voltage_set>12.099f && s.control.voltage_set<12.101f);
+  TIM2->CNT-=4000;run(0,8);PsuApp_Snapshot(&s);CHECK(s.control.voltage_set==36.0f);
+  TIM2->CNT+=8000;run(0,8);PsuApp_Snapshot(&s);CHECK(s.control.voltage_set>=1.5f && s.control.voltage_set<1.501f);
+  tap(GPIO_PIN_8);TIM2->CNT+=4000;run(0,8);PsuApp_Snapshot(&s);CHECK(s.control.current_set==0.05f);
+  TIM2->CNT-=8000;run(0,8);PsuApp_Snapshot(&s);CHECK(s.control.current_set==8.0f && !s.control.enabled);
   tap(GPIO_PIN_7); /* Restore preset before the existing ON/protection fixtures. */
   run(GPIO_PIN_7,1100);run(0,60);CHECK(!saved_bad);
   check_idle(); /* Flash save/restart returns to clamped standby. */

@@ -83,6 +83,8 @@
 #define PSU_RAMP_V_PER_S           10.0f
 #define PSU_ENCODER_COUNTS         4
 #define PSU_ENCODER_DIRECTION      (-1)
+#define PSU_ENCODER_SETTLE_MS      5u
+#define PSU_ENCODER_MAX_WAIT_MS    20u
 #define PSU_LED_ACTIVE_LOW         0
 /* Active buzzer. External transistor driver required for PC14 loading. */
 #define PSU_BUZZER_ENABLED         1

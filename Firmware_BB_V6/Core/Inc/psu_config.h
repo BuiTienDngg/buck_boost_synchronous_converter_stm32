@@ -22,7 +22,7 @@
 #define PSU_VIN_CAL                1.0f
 #define PSU_VOUT_CAL               1.0f
 #define PSU_CURRENT_CAL            1.0f
-
+#define PSU_DISCHARGE_ENABLED 0
 /* Set only after the corresponding hardware and bench checks in README. */
 #define PSU_GATE_WIRING_VERIFIED   1
 #define PSU_CURRENT_PATH_VERIFIED  0
@@ -60,8 +60,8 @@
 #define PSU_TEMP_TRIP_C            85.0f
 #define PSU_TEMP_RESET_C           60.0f
 #define PSU_HEATER_PWM_PERIOD     7199u /* Heater TIM4 stays at 10 kHz. */
-#define PSU_PWM_HZ                 25000u
-#define PSU_PWM_PERIOD             2879u
+#define PSU_PWM_HZ                 30000u
+#define PSU_PWM_PERIOD             2399u
 /* User-authorized gentle, open-loop capacitor discharge through Q2/L4/Q3.
    Estimated delta-I only: the output shunt does NOT measure this current.
    Each pulse is ended by TIM1 hardware OPM; never repeated at 10 kHz. */

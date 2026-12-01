@@ -65,7 +65,7 @@ static uint16_t remote_heat_target;
 static uint8_t remote_heat_active;
 #define OC_MASK (TIM_CCMR1_OC1M | TIM_CCMR1_OC2M)
 #define OC_LOW (TIM_OCMODE_FORCED_INACTIVE | (TIM_OCMODE_FORCED_INACTIVE << 8))
-
+static uint32_t soft_off_ms;
 /* Must be called with interrupts masked, or from a higher-priority emergency
    ISR. Forced low precedes clearing OPM: no stopped PWM2 may start repeating. */
 static void discharge_restore_timer(void) {
@@ -140,16 +140,24 @@ static void discharge_arm(uint32_t now) {
 }
 /* Keep closed-loop PWM during a normal, loaded LAB shutdown. Once
    forward current disappears the board cannot regulate reverse current. */
-static void stop_output(uint8_t immediate){
-  uint8_t was_enabled=control.enabled;
-  if(!immediate && !control.soft_off && was_enabled && modes.mode==PSU_MODE_LAB &&
-     !control.fault && !control.precharge_hold && control.current_raw>=0.25f &&
-     control.reference_v>PSU_VOUT_MIN_V && control.duty_buck>0){
-    control.soft_off=1;
-    return;
-  }
-  PsuModes_Stop(&modes,&control);
-  if(was_enabled && !control.fault && !immediate)discharge_arm(HAL_GetTick());
+static void stop_output(uint8_t immediate)
+{
+  uint8_t was_enabled = control.enabled;
+
+  if (!immediate && !control.soft_off && was_enabled &&
+    modes.mode == PSU_MODE_LAB && !control.fault &&
+    !control.precharge_hold && control.reference_v > PSU_VOUT_MIN_V)
+	{
+			control.soft_off = 1;
+			soft_off_ms = HAL_GetTick();
+			if (control.reference_v > control.vout_raw)
+					control.reference_v = control.vout_raw;
+			return;
+	}
+
+  PsuModes_Stop(&modes, &control);
+  if (was_enabled && !control.fault && !immediate)
+    discharge_arm(HAL_GetTick());
 }
 /* A running LAB downstep stays in closed-loop PWM. The startup
    precharge hold still applies when enabling an already charged output. */
@@ -463,9 +471,12 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *tim) {
     control.fault |= PSU_F_TIMING; Psu_Disable(&control);
   }
   Psu_Tick1kHz(&control);
-  if(control.soft_off && (control.reference_v<=PSU_VOUT_MIN_V || control.current_raw<0.25f ||
-      control.vout_raw>control.reference_v+0.35f || control.duty_buck<=0))
-    stop_output(0);
+  if (control.soft_off) {
+			if (control.vout_raw <= PSU_VOUT_MIN_V + 0.3f ||
+					control.vin_raw  >  control.settings.vin_max - 1.0f ||
+					HAL_GetTick() - soft_off_ms > 10000u)
+					stop_output(0);
+	}
   if (discharge.state == PSU_D_WAIT && control.ready_ms >= 100 && !control.fault && !control.config_errors) {
     discharge.last_pulse = discharge.window = HAL_GetTick(); discharge.window_v = control.vout_raw;
     discharge.state = PSU_D_ACTIVE;
@@ -788,7 +799,7 @@ static uint32_t usb_reply(const PsuView *s) {
   static const char *ops[]={"GET","SET","ON","OFF","CLEAR","CFG","DEFAULTS","SAVE","PRESET","HEAT"};
   const char *error=remote_error?remote_error:"ok";
   int n=snprintf((char *)tx_buffer,sizeof(tx_buffer),
-    "{\"type\":\"reply\",\"protocol\":1,\"fw\":\"BBV6.88-FAST-CV-OFF\",\"id\":%lu,\"op\":\"%s\",\"ok\":%s,\"error\":\"%s\",\"rev\":%lu,\"enabled\":%u,\"fault\":%lu,\"start_block\":%lu,\"set_mV\":%ld,\"set_mA\":%ld,\"softstart\":true,\"settings\":",
+    "{\"type\":\"reply\",\"protocol\":1,\"fw\":\"BBV6.89-PWM30K\",\"id\":%lu,\"op\":\"%s\",\"ok\":%s,\"error\":\"%s\",\"rev\":%lu,\"enabled\":%u,\"fault\":%lu,\"start_block\":%lu,\"set_mV\":%ld,\"set_mA\":%ld,\"softstart\":true,\"settings\":",
     (unsigned long)remote.id,remote.op<10?ops[remote.op]:"?",remote_error?"false":"true",error,
     (unsigned long)s->settings_revision,s->control.enabled,(unsigned long)s->control.fault,(unsigned long)s->control.start_block,
     (long)(s->control.voltage_set*1000+0.5f),(long)(s->control.current_set*1000+0.5f));

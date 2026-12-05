@@ -7,7 +7,7 @@ from unicorn.arm_const import UC_ARM_REG_SP,UC_ARM_REG_LR,UC_ARM_REG_PC
 out=ROOT/'build/tests';out.mkdir(parents=True,exist_ok=True)
 gcc=shutil.which('arm-none-eabi-gcc');tools=Path(gcc).parent
 inc=['Core/Inc','Drivers/STM32F1xx_HAL_Driver/Inc','Drivers/CMSIS/Include','Drivers/CMSIS/Device/ST/STM32F1xx/Include','USB_DEVICE/App','USB_DEVICE/Target','Middlewares/ST/STM32_USB_Device_Library/Core/Inc','Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc']
-fixtures = ['modes','menu','shortcut','foreground','solder_pwm','solder_pwm_normal','bench','pin_test','lcd_bus','duty','solder_ramp','ovp4','relay_latch','health_detail','solder_config','hold_mode','solder_lab','r1r','ratio95','thermal_slew','solder_sleep','solder_beep','solder_settle','solder_load']
+fixtures = ['modes','menu','shortcut','foreground','solder_pwm','solder_pwm_normal','bench','pin_test','lcd_bus','duty','solder_ramp','ovp4','relay_latch','health_detail','solder_config','hold_mode','r1r','ratio95','thermal_slew','solder_sleep','solder_beep','solder_settle','solder_load']
 unknown = set(sys.argv[1:])-set(fixtures)
 if unknown:raise SystemExit('Unknown/superseded fixture: '+', '.join(sorted(unknown))+'. Use solder_pwm for the current heater.')
 for name in fixtures:

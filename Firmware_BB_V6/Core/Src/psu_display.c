@@ -435,8 +435,7 @@ static void solder_draw(const PsuView *v){
   else if(width<solder_bar_width)rect(13+width,133,solder_bar_width-width,10,BG);
   solder_bar_width=(uint16_t)width;solder_bar_color=color;
   solder_clock(v->modes.run_seconds,185);
-  const char *state=p->fault?"PROTECT":s->error?"ERROR":
-    (p->soft_off|v->modes.lab_pending)?"RAMP OFF":!v->modes.solder_request?"OFF":
+  const char *state=p->fault?"PROTECT":s->error?"ERROR":!v->modes.solder_request?"OFF":
     !s->valid?"NO TIP":s->phase==PSU_SOL_ROUTE?"ROUTING":s->phase==PSU_SOL_PRECHARGE?"RAIL":
     (v->hardware.heater_block&PSU_HB_TIMER)?"TIMER ERR":s->rail_recover?"BB WAIT":s->sleeping?"SLEEP":s->temperature>s->active_target+5?"COOLING":
     s->temperature>=s->active_target-5?"AT TEMP":s->command>0?"HEATING":"PID HOLD";
@@ -525,8 +524,7 @@ void PsuDisplay_Update(const PsuView *v) {
     snprintf(s,sizeof(s),"%u",tip->active_target);
     field(1,214,36,s,3,3,CYAN,PANEL,-1);
     graph_draw(v);
-    const char *status=p->fault || tip->error?"PROTECT":
-      (p->soft_off|v->modes.lab_pending)?"RAMP OFF":!v->modes.solder_request?"OFF":
+    const char *status=p->fault || tip->error?"PROTECT":!v->modes.solder_request?"OFF":
       tip->rail_recover || tip->phase!=PSU_SOL_RUN?"WAIT":tip->sleeping?"SLEEP":
       !tip->valid?"NO TIP":tip->temperature>tip->active_target+5?"COOLING":
       tip->temperature>=tip->active_target-5?"AT TEMP":tip->command>0?"HEATING":"PID HOLD";

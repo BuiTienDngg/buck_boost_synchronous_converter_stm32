@@ -146,7 +146,9 @@ void Psu_Tick1kHz(PsuControl *p) {
   /* Current mean square is produced by ADC callbacks, independently of TIM4. */
   if (healthy(p)) { if (p->ready_ms < 1000) ++p->ready_ms; } else p->ready_ms = 0;
   if (!p->enabled) return;
-  if (p->reference_v >= 1.5f && p->vout_raw < 0.3f && p->current_raw > p->current_set * 0.9f) {
+  /* LAB can supply a low-voltage load continuously in CC. */
+  if (!p->sustain_current_limit && p->reference_v >= 1.5f &&
+      p->vout_raw < 0.3f && p->current_raw > p->current_set * 0.9f) {
     if (++p->short_ms >= 500) trip(p, PSU_F_SHORT);
   } else p->short_ms = 0;
   if (!p->enabled) return;

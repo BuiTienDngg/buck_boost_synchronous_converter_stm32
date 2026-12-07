@@ -348,6 +348,7 @@ static void target(PsuModes *m,PsuControl *p){
 int PsuModes_Start(PsuModes *m,PsuControl *p,uint32_t now){
   if(m->mode==PSU_MODE_VOLTMETER || PsuModes_Busy(m,p))return 0;
   if(now-m->changed_ms<100){m->error=PSU_CH_SWITCH;return 0;}
+  p->sustain_current_limit = m->mode == PSU_MODE_LAB;
   if(m->mode==PSU_MODE_LAB || m->mode==PSU_MODE_DUTY){int ok=Psu_Enable(p);if(ok){m->started_ms=now;m->was_active=0;m->run_seconds=m->run_fraction=0;}return ok;}
   if(!healthy(p)){m->error=PSU_CH_HEALTH;return 0;}
   if(m->mode==PSU_MODE_SOLDER){solder_begin(m,now);if(!m->solder_request)return 0;m->was_active=0;m->run_seconds=m->run_fraction=0;return 1;}

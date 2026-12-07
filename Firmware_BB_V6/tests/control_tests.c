@@ -114,6 +114,11 @@ int test_main(void) {
   tick(&p,24,10,0);CHECK(p.ovp_reference<10.1f);Psu_FastSample(&p,voltage(12,PSU_VOUT_DIVIDER),0,voltage(24,PSU_VIN_DIVIDER));CHECK(p.fault & PSU_F_OVP);
   ready(&p);CHECK(Psu_Enable(&p));for(k=0;k<2000;++k)tick(&p,24,0,0);CHECK(!p.fault);CHECK(p.ratio>=0 && p.ratio<=11.25f);CHECK(p.duty_buck<=0.90f);
   ready(&p);CHECK(Psu_Enable(&p));for(k=0;k<1000;++k)tick(&p,24,0,1.0f);CHECK(p.fault & PSU_F_SHORT);CHECK(!p.enabled);
+  ready(&p);p.sustain_current_limit=1;CHECK(Psu_Enable(&p));
+  for(k=0;k<1000;++k)tick(&p,24,0,1.0f);
+  CHECK(p.enabled);CHECK(!p.fault);
+  for(k=0;k<3000;++k)tick(&p,24,0,16.0f);
+  CHECK(p.fault & PSU_F_CONT_CURRENT);CHECK(!p.enabled);
   ready(&p);Psu_Setpoint(&p,36,8);CHECK(Psu_Enable(&p));for(k=0;k<6000;++k)tick(&p,8,10,0);CHECK(p.duty_buck<=0.90f);CHECK(p.duty_boost_ho>=0.08f);CHECK(isfinite(p.ratio));
   /* Reported board condition: no thermal/power derating, far below 1 A.
      The current PI must not retain ownership merely because its integrator

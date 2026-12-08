@@ -80,6 +80,10 @@ DItemRevisionGUID=
 GenerateClassCluster=0
 DocumentUniqueId=SXAKNCUC
 
+[GeneratedDocument1]
+DocumentPath=Project Outputs for BB_controller_V2\Design Rule Check - controller.html
+DItemRevisionGUID=
+
 [Configuration1]
 Name=Sources
 ParameterCount=0

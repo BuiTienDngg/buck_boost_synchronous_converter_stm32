@@ -41,6 +41,32 @@ static uint32_t timing_sources, timing_value;
 static volatile uint16_t temp_adc;
 static uint16_t encoder_old;
 static int32_t encoder_remainder;
+static uint16_t encoder_candidate;
+static uint32_t encoder_changed_ms, encoder_window_ms;
+static uint8_t encoder_pending;
+static void encoder_reset(void) {
+  encoder_old = encoder_candidate = (uint16_t)TIM2->CNT;
+  encoder_remainder = 0;
+  encoder_pending = 0;
+}
+/* Let reversible contact bounce cancel in the hardware counter before
+   publishing a detent. Bound latency while turning continuously. */
+static int16_t encoder_delta(uint32_t now) {
+  uint16_t value = (uint16_t)TIM2->CNT;
+  if (value != encoder_candidate) {
+    encoder_candidate = value;
+    encoder_changed_ms = now;
+    if (!encoder_pending) encoder_window_ms = now;
+    encoder_pending = 1;
+  }
+  if (!encoder_pending) return 0;
+  if (now - encoder_changed_ms < PSU_ENCODER_SETTLE_MS &&
+      now - encoder_window_ms < PSU_ENCODER_MAX_WAIT_MS) return 0;
+  int16_t delta = (int16_t)(encoder_candidate - encoder_old);
+  encoder_old = encoder_candidate;
+  encoder_pending = 0;
+  return delta;
+}
 static uint8_t edit_current, voltage_digit, current_digit, selected_preset, save_pending, saved_notice;
 static uint8_t tx_buffer[2304];
 static const uint16_t meter_periods[]={500,100,20};
@@ -65,7 +91,12 @@ static uint16_t remote_heat_target;
 static uint8_t remote_heat_active;
 #define OC_MASK (TIM_CCMR1_OC1M | TIM_CCMR1_OC2M)
 #define OC_LOW (TIM_OCMODE_FORCED_INACTIVE | (TIM_OCMODE_FORCED_INACTIVE << 8))
-
+static uint32_t soft_off_ms;
+#define LAB_TRANSFER_LOW_V 0.3f
+#define LAB_TRANSFER_SETTLE_MS 20u
+#define LAB_TRANSFER_TIMEOUT_MS 10000u
+static int select_mode_now(uint8_t mode);
+static void solder_lab_poll(void);
 /* Must be called with interrupts masked, or from a higher-priority emergency
    ISR. Forced low precedes clearing OPM: no stopped PWM2 may start repeating. */
 static void discharge_restore_timer(void) {
@@ -95,7 +126,8 @@ static void solder_relay(uint8_t on){
   (void)on;
   HAL_GPIO_WritePin(GPIOC,GPIO_PIN_15,modes.mode==PSU_MODE_SOLDER?GPIO_PIN_SET:GPIO_PIN_RESET);
 }
-static void heater_off(void){
+/* Shared shutdown paths stay out of line to fit the C8's 62 KiB image. */
+static __attribute__((noinline)) void heater_off(void){
   heater_on=0;
   /* Active HIGH heater: GPIO LOW is OFF, even if SPI1 owns the AF mux.
      Latch LOW first; then detach PA6 from alternate-function peripherals. */
@@ -105,7 +137,7 @@ static void heater_off(void){
   TIM4->CCMR2=(TIM4->CCMR2&~TIM_CCMR2_OC4M)|(TIM_OCMODE_FORCED_INACTIVE<<8);
   TIM4->CCR4=0;TIM4->EGR=TIM_EGR_UG;
 }
-static void gate_shutdown(void) {
+static __attribute__((noinline)) void gate_shutdown(void) {
   /* Original wiring: PA10 drives the two active-LOW IR2184 shutdown pins. */
   GPIOA->BRR=SD_Pin;
   heater_off();
@@ -114,7 +146,12 @@ static void gate_shutdown(void) {
   TIM1->BDTR |= TIM_BDTR_OSSI | TIM_BDTR_OSSR;
   TIM1->BDTR &= ~TIM_BDTR_MOE;
 }
-void PsuApp_EmergencyOff(void) {
+__attribute__((noinline)) void PsuApp_EmergencyOff(void) {
+  /* An explicitly requested transfer may leave an already latched fault
+     only after a fresh low-voltage confirmation. Any new fault cancels it. */
+  if(!control.fault || (control.fault&~modes.lab_request_fault)){
+    modes.lab_pending=0;modes.lab_low_ms=0;
+  }
   gate_shutdown();
   solder_relay(0);
   if (discharge.state == PSU_D_WAIT || discharge.state == PSU_D_ACTIVE) discharge_stop(PSU_D_ABORTED);
@@ -140,16 +177,29 @@ static void discharge_arm(uint32_t now) {
 }
 /* Keep closed-loop PWM during a normal, loaded LAB shutdown. Once
    forward current disappears the board cannot regulate reverse current. */
-static void stop_output(uint8_t immediate){
-  uint8_t was_enabled=control.enabled;
-  if(!immediate && !control.soft_off && was_enabled && modes.mode==PSU_MODE_LAB &&
-     !control.fault && !control.precharge_hold && control.current_raw>=0.25f &&
-     control.reference_v>PSU_VOUT_MIN_V && control.duty_buck>0){
-    control.soft_off=1;
+static __attribute__((noinline)) void stop_output(uint8_t immediate)
+{
+  uint8_t was_enabled = control.enabled;
+  /* A further OFF cancels a queued routing change and stops the source.
+     The automatic end of the ramp below stops the source directly instead. */
+  if(modes.lab_pending){modes.lab_pending=0;modes.lab_low_ms=0;immediate=1;}
+  if(modes.mode==PSU_MODE_SOLDER){
+    heater_off();
+    modes.solder_request=modes.solder_on=0;
+    modes.solder.duty=modes.solder.command=modes.solder.slew_duty=0;
+    modes.solder.phase=PSU_SOL_OFF;
+  }
+  if (!immediate && !control.soft_off && was_enabled &&
+      (modes.mode==PSU_MODE_LAB || modes.mode==PSU_MODE_SOLDER) &&
+      !control.fault && !control.precharge_hold && control.vout_raw>LAB_TRANSFER_LOW_V) {
+    control.soft_off=1;soft_off_ms=HAL_GetTick();
+    if(control.reference_v>control.vout_raw)control.reference_v=control.vout_raw;
     return;
   }
-  PsuModes_Stop(&modes,&control);
-  if(was_enabled && !control.fault && !immediate)discharge_arm(HAL_GetTick());
+
+  PsuModes_Stop(&modes, &control);
+  if (was_enabled && !control.fault && !immediate)
+    discharge_arm(HAL_GetTick());
 }
 /* A running LAB downstep stays in closed-loop PWM. The startup
    precharge hold still applies when enabling an already charged output. */
@@ -463,9 +513,18 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *tim) {
     control.fault |= PSU_F_TIMING; Psu_Disable(&control);
   }
   Psu_Tick1kHz(&control);
-  if(control.soft_off && (control.reference_v<=PSU_VOUT_MIN_V || control.current_raw<0.25f ||
-      control.vout_raw>control.reference_v+0.35f || control.duty_buck<=0))
-    stop_output(0);
+  if (control.soft_off) {
+    if (control.vout_raw <= 0.3f ||
+        (control.reference_v <= 0.01f && control.duty_buck <= 0.0f) ||
+        control.vin_raw > control.settings.vin_max - 1.0f ||
+        HAL_GetTick() - soft_off_ms > 10000u)
+      {
+        /* Preserve a pending transfer, but do not declare the output safe
+           merely because reference/duty reached zero. Poll the ADC below. */
+        if(modes.lab_pending)PsuModes_Stop(&modes,&control);
+        else stop_output(0);
+      }
+  }
   if (discharge.state == PSU_D_WAIT && control.ready_ms >= 100 && !control.fault && !control.config_errors) {
     discharge.last_pulse = discharge.window = HAL_GetTick(); discharge.window_v = control.vout_raw;
     discharge.state = PSU_D_ACTIVE;
@@ -490,6 +549,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *tim) {
     heater_off();
     PsuSolder_SetTarget(&modes,remote_heat_target);remote_heat_active=0;
   }
+  solder_lab_poll();
   if (DWT->CYCCNT - begin > 36000u) {
     timing_record(PSU_TIMING_ISR,DWT->CYCCNT-begin);
     control.fault |= PSU_F_TIMING; Psu_Disable(&control);
@@ -546,10 +606,10 @@ static void set_values(uint32_t mv, uint32_t ma) {
   if(modes.mode==PSU_MODE_CHARGE){mv=PsuModes_FullMillivolts(&modes);if(ma<100)ma=100;}
   uint32_t key = lock(); request_v = mv; request_i = ma; request |= 2u; unlock(key);
 }
-static void menu_page(uint8_t page){menu.page=page;menu.selected=menu.editing=menu.notice=0;encoder_remainder=0;}
-static int select_mode(uint8_t mode){
-  uint32_t key=lock();
-  if(PsuModes_Busy(&modes,&control) || (PSU_LOW_SIDE_TEST && mode!=PSU_MODE_LAB)){menu.notice=1;unlock(key);return 0;}
+static void menu_page(uint8_t page){menu.page=page;menu.selected=menu.editing=menu.notice=0;encoder_reset();}
+static __attribute__((noinline)) int select_mode_now(uint8_t mode){
+  /* Both callers hold the actuator lock. */
+  if(PsuModes_Busy(&modes,&control) || (PSU_LOW_SIDE_TEST && mode!=PSU_MODE_LAB)){menu.notice=1;return 0;}
   discharge_stop(PSU_D_IDLE);PsuApp_EmergencyOff();
   TIM1->CCMR1=(TIM1->CCMR1&~OC_MASK)|OC_LOW;TIM1->CCR1=TIM1->CCR2=0;TIM1->EGR=TIM_EGR_UG;
   int ok=PsuModes_Select(&modes,&control,mode,HAL_GetTick());
@@ -564,7 +624,45 @@ static int select_mode(uint8_t mode){
     if(mode==PSU_MODE_CHARGE)edit_current=1;
     menu_page(PSU_MENU_CLOSED);
   }
-  unlock(key);return ok;
+  return ok;
+}
+static __attribute__((noinline)) int select_mode(uint8_t mode){
+  uint32_t key=lock();
+  if(modes.mode==PSU_MODE_SOLDER && mode==PSU_MODE_LAB && !PSU_LOW_SIDE_TEST && remote_phase!=3){
+    if(!modes.lab_pending){
+      /* Stop heat before lowering the source. Never turn a disabled rail
+         back on merely to perform this transition. */
+      if(!control.soft_off)stop_output(0);
+      modes.lab_pending=1;modes.lab_low_ms=0;
+      modes.solder.route_ms=HAL_GetTick();modes.lab_request_fault=control.fault;
+      /* SOLDER already rejects remote ON; Select flushes queued starts
+         atomically when the transfer actually completes. */
+      menu_page(PSU_MENU_CLOSED);
+    }
+    unlock(key);return 1;
+  }
+  int ok=select_mode_now(mode);unlock(key);return ok;
+}
+static __attribute__((noinline)) void solder_lab_poll(void){
+  if(!modes.lab_pending)return;
+  uint32_t key=lock(),now=HAL_GetTick();
+  uint8_t expired=now-modes.solder.route_ms>=LAB_TRANSFER_TIMEOUT_MS;
+  /* Heater demand was cleared before the transfer was armed. Busy blocks
+     new starts/config changes; actuator independently enforces heater OFF. */
+  if(expired || (control.fault&~modes.lab_request_fault) || control.config_errors || !control.initialized ||
+     control.adc_age_ms>=3){
+    modes.lab_pending=0;
+    PsuModes_Stop(&modes,&control);
+    if(expired)modes.solder.error=PSU_SOL_RAIL_TIMEOUT;
+  }else if(!control.enabled && control.vout_raw<=LAB_TRANSFER_LOW_V){
+    if(++modes.lab_low_ms>=LAB_TRANSFER_SETTLE_MS){
+      /* Power and heater OFF before PC15 changes; the saved LAB V/A is
+         restored by Select without automatically enabling the output. */
+      modes.lab_pending=0;
+      (void)select_mode_now(PSU_MODE_LAB);
+    }
+  }else modes.lab_low_ms=0;
+  unlock(key);
 }
 static void menu_press(uint8_t long_press){
   if(long_press){menu_page(menu.page==PSU_MENU_ROOT?PSU_MENU_CLOSED:PSU_MENU_ROOT);return;}
@@ -669,13 +767,15 @@ static void button(unsigned button, uint8_t long_press) {
     if(modes.mode==PSU_MODE_SOLDER)return;
     uint8_t *digit = edit_current ? &current_digit : &voltage_digit;
     *digit = (uint8_t)((*digit + 1u) % (edit_current ? 3u : 4u));
-    encoder_remainder = 0;
+    encoder_reset();
   }
   else if (button == 1) { /* BT1 PB13: short ON/OFF, hold mode toggle. */
     if(modes.mode==PSU_MODE_VOLTMETER)return;
     if(long_press){
       uint32_t key=lock();
-      PsuModes_Stop(&modes,&control);
+      /* Do not clear the active SOLDER ramp before queuing LAB transfer. */
+      if(modes.mode!=PSU_MODE_SOLDER || remote_phase==3 || PSU_LOW_SIDE_TEST)
+        PsuModes_Stop(&modes,&control);
       if(remote_phase==3 || PSU_LOW_SIDE_TEST){
         PsuApp_EmergencyOff();menu_page(PSU_MENU_ROOT);menu.notice=1;
       }else{
@@ -689,7 +789,7 @@ static void button(unsigned button, uint8_t long_press) {
       unlock(key);
     }else post(menu.page || busy ? 1u : 8u);
   } else if(menu.page){if(button==2){if(menu.editing)menu.editing=0;else menu_page(menu.page==PSU_MENU_ROOT?PSU_MENU_CLOSED:PSU_MENU_ROOT);}return;}
-  else if (button == 2) { if(modes.mode==PSU_MODE_CHARGE)edit_current=1;else edit_current ^= 1u; encoder_remainder = 0; }
+  else if (button == 2) { if(modes.mode==PSU_MODE_CHARGE)edit_current=1;else edit_current ^= 1u; encoder_reset(); }
   else {
     if(modes.mode==PSU_MODE_VOLTMETER){
       if(!long_press){menu.notice=0;meter_rate=(uint8_t)(button-3);last_meter=HAL_GetTick()-meter_periods[meter_rate];}
@@ -721,7 +821,7 @@ static void inputs(uint32_t now) {
     }
     if (stable[k] && fired[k]!=1 && now - pressed[k] >= 700u) { button(k, 1); fired[k] = 1; }
   }
-  { uint16_t value = (uint16_t)TIM2->CNT; delta = (int16_t)(value - encoder_old); encoder_old = value; }
+  delta = encoder_delta(now);
   encoder_remainder += delta;
   if (encoder_remainder >= PSU_ENCODER_COUNTS || encoder_remainder <= -PSU_ENCODER_COUNTS) {
     int32_t steps = PSU_ENCODER_DIRECTION * (encoder_remainder / PSU_ENCODER_COUNTS); int32_t value;
@@ -743,7 +843,7 @@ void PsuApp_UsbRx(const uint8_t *data, uint32_t length) {
   while(length--) {
     uint8_t c=*data++;
     if(c=='!') {
-        uint32_t key=lock();cancel_remote_on=1;PsuApp_EmergencyOff();
+        uint32_t key=lock();cancel_remote_on=1;modes.lab_pending=0;modes.lab_low_ms=0;PsuApp_EmergencyOff();
       /* Cancel both queued bytes and a partially parsed ON line. Otherwise
          the newline after '!' could complete and later execute that ON. */
       rx_tail=rx_head;rx_overflow=0;rx_reset=1;
@@ -788,7 +888,7 @@ static uint32_t usb_reply(const PsuView *s) {
   static const char *ops[]={"GET","SET","ON","OFF","CLEAR","CFG","DEFAULTS","SAVE","PRESET","HEAT"};
   const char *error=remote_error?remote_error:"ok";
   int n=snprintf((char *)tx_buffer,sizeof(tx_buffer),
-    "{\"type\":\"reply\",\"protocol\":1,\"fw\":\"BBV6.88-FAST-CV-OFF\",\"id\":%lu,\"op\":\"%s\",\"ok\":%s,\"error\":\"%s\",\"rev\":%lu,\"enabled\":%u,\"fault\":%lu,\"start_block\":%lu,\"set_mV\":%ld,\"set_mA\":%ld,\"softstart\":true,\"settings\":",
+    "{\"type\":\"reply\",\"protocol\":1,\"fw\":\"BBV6.89-PWM30K\",\"id\":%lu,\"op\":\"%s\",\"ok\":%s,\"error\":\"%s\",\"rev\":%lu,\"enabled\":%u,\"fault\":%lu,\"start_block\":%lu,\"set_mV\":%ld,\"set_mA\":%ld,\"softstart\":true,\"settings\":",
     (unsigned long)remote.id,remote.op<10?ops[remote.op]:"?",remote_error?"false":"true",error,
     (unsigned long)s->settings_revision,s->control.enabled,(unsigned long)s->control.fault,(unsigned long)s->control.start_block,
     (long)(s->control.voltage_set*1000+0.5f),(long)(s->control.current_set*1000+0.5f));
@@ -950,7 +1050,7 @@ void PsuApp_Init(void) {
   PsuDisplay_Init(); last_ui = HAL_GetTick();
   if (HAL_ADCEx_Calibration_Start(&hadc1) != HAL_OK || HAL_ADCEx_Calibration_Start(&hadc2) != HAL_OK) Error_Handler();
   if (HAL_TIM_Encoder_Start(&htim2, TIM_CHANNEL_ALL) != HAL_OK) Error_Handler();
-  encoder_old = (uint16_t)TIM2->CNT;
+  encoder_reset();
   if (HAL_ADC_Start(&hadc2) != HAL_OK || HAL_ADC_Start_DMA(&hadc1, (uint32_t *)adc_dma, sizeof(adc_dma)/sizeof(adc_dma[0])) != HAL_OK) Error_Handler();
   /* Do not HAL_TIM_PWM_Start: that enables MOE before interlocks are checked.
      Latch zero into the preloaded compares before MOE can ever be set. */

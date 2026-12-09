@@ -1,6 +1,14 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+if exist "dist\BB_V6_Studio_v6_89.exe" (
+  start "" "dist\BB_V6_Studio_v6_89.exe" %*
+  exit /b
+)
+if exist "dist\BB_V6_Studio.exe" (
+  start "" "dist\BB_V6_Studio.exe" %*
+  exit /b
+)
 if exist "dist\BB_V6_Studio_v6_28.exe" (
   start "" "dist\BB_V6_Studio_v6_28.exe" %*
   exit /b

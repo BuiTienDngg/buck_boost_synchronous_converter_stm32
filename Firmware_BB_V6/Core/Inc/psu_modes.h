@@ -78,6 +78,9 @@ typedef struct {
   uint8_t chemistry, cells, hours, phase, error;
   uint8_t solder_request, solder_on, discharge_inhibit, was_active, current_seen, near_full;
   PsuSolder solder;
+  /* Append runtime transfer state without moving existing mode fields. */
+  uint32_t lab_request_fault;
+  uint8_t lab_low_ms, lab_pending;
 } PsuModes;
 /* Feed only conversions taken with the heater physically off for >=2 ms. */
 void PsuSolder_Sample(PsuModes *m,uint16_t raw,uint32_t now);

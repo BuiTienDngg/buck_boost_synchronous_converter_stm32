@@ -80,6 +80,251 @@ DItemRevisionGUID=
 GenerateClassCluster=0
 DocumentUniqueId=EMYWKBCN
 
+[Document3]
+DocumentPath=Job1.OutJob
+AnnotationEnabled=1
+AnnotateStartValue=1
+AnnotationIndexControlEnabled=0
+AnnotateSuffix=
+AnnotateScope=All
+AnnotateOrder=-1
+DoLibraryUpdate=1
+DoDatabaseUpdate=1
+ClassGenCCAutoEnabled=1
+ClassGenCCAutoRoomEnabled=1
+ClassGenNCAutoScope=None
+DItemRevisionGUID=
+GenerateClassCluster=0
+DocumentUniqueId=
+
+[GeneratedDocument1]
+DocumentPath=Project Outputs for buck_boost_synchronous\Design Rule Check - PCB3.html
+DItemRevisionGUID=
+
+[GeneratedDocument2]
+DocumentPath=.\Fab\Gerber\Gerber Files.EXTREP
+DItemRevisionGUID=
+
+[GeneratedDocument3]
+DocumentPath=.\Fab\Gerber\Gerber Files.GBL
+DItemRevisionGUID=
+
+[GeneratedDocument4]
+DocumentPath=.\Fab\Gerber\Gerber Files.GBO
+DItemRevisionGUID=
+
+[GeneratedDocument5]
+DocumentPath=.\Fab\Gerber\Gerber Files.GBP
+DItemRevisionGUID=
+
+[GeneratedDocument6]
+DocumentPath=.\Fab\Gerber\Gerber Files.GBS
+DItemRevisionGUID=
+
+[GeneratedDocument7]
+DocumentPath=.\Fab\Gerber\Gerber Files.GD1
+DItemRevisionGUID=
+
+[GeneratedDocument8]
+DocumentPath=.\Fab\Gerber\Gerber Files.GG1
+DItemRevisionGUID=
+
+[GeneratedDocument9]
+DocumentPath=.\Fab\Gerber\Gerber Files.GKO
+DItemRevisionGUID=
+
+[GeneratedDocument10]
+DocumentPath=.\Fab\Gerber\Gerber Files.GM2
+DItemRevisionGUID=
+
+[GeneratedDocument11]
+DocumentPath=.\Fab\Gerber\Gerber Files.GM3
+DItemRevisionGUID=
+
+[GeneratedDocument12]
+DocumentPath=.\Fab\Gerber\Gerber Files.GM4
+DItemRevisionGUID=
+
+[GeneratedDocument13]
+DocumentPath=.\Fab\Gerber\Gerber Files.GM5
+DItemRevisionGUID=
+
+[GeneratedDocument14]
+DocumentPath=.\Fab\Gerber\Gerber Files.GM11
+DItemRevisionGUID=
+
+[GeneratedDocument15]
+DocumentPath=.\Fab\Gerber\Gerber Files.GM12
+DItemRevisionGUID=
+
+[GeneratedDocument16]
+DocumentPath=.\Fab\Gerber\Gerber Files.GM14
+DItemRevisionGUID=
+
+[GeneratedDocument17]
+DocumentPath=.\Fab\Gerber\Gerber Files.GM16
+DItemRevisionGUID=
+
+[GeneratedDocument18]
+DocumentPath=.\Fab\Gerber\Gerber Files.GPB
+DItemRevisionGUID=
+
+[GeneratedDocument19]
+DocumentPath=.\Fab\Gerber\Gerber Files.GPT
+DItemRevisionGUID=
+
+[GeneratedDocument20]
+DocumentPath=.\Fab\Gerber\Gerber Files.GTL
+DItemRevisionGUID=
+
+[GeneratedDocument21]
+DocumentPath=.\Fab\Gerber\Gerber Files.GTO
+DItemRevisionGUID=
+
+[GeneratedDocument22]
+DocumentPath=.\Fab\Gerber\Gerber Files.GTP
+DItemRevisionGUID=
+
+[GeneratedDocument23]
+DocumentPath=.\Fab\Gerber\Gerber Files.GTS
+DItemRevisionGUID=
+
+[GeneratedDocument24]
+DocumentPath=.\Fab\Gerber\Gerber Files.REP
+DItemRevisionGUID=
+
+[GeneratedDocument25]
+DocumentPath=.\Fab\Gerber\Gerber Files.RUL
+DItemRevisionGUID=
+
+[GeneratedDocument26]
+DocumentPath=.\Fab\NC Drill\NC Drill Files-RoundHoles.TXT
+DItemRevisionGUID=
+
+[GeneratedDocument27]
+DocumentPath=.\Fab\NC Drill\NC Drill Files-SlotHoles.TXT
+DItemRevisionGUID=
+
+[GeneratedDocument28]
+DocumentPath=.\Fab\NC Drill\NC Drill Files.DRR
+DItemRevisionGUID=
+
+[GeneratedDocument29]
+DocumentPath=.\Fab\NC Drill\NC Drill Files.LDP
+DItemRevisionGUID=
+
+[GeneratedDocument30]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3-RoundHoles.TXT
+DItemRevisionGUID=
+
+[GeneratedDocument31]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3-SlotHoles.TXT
+DItemRevisionGUID=
+
+[GeneratedDocument32]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3.DRR
+DItemRevisionGUID=
+
+[GeneratedDocument33]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3.EXTREP
+DItemRevisionGUID=
+
+[GeneratedDocument34]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3.GBL
+DItemRevisionGUID=
+
+[GeneratedDocument35]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3.GBO
+DItemRevisionGUID=
+
+[GeneratedDocument36]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3.GBP
+DItemRevisionGUID=
+
+[GeneratedDocument37]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3.GBS
+DItemRevisionGUID=
+
+[GeneratedDocument38]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3.GD1
+DItemRevisionGUID=
+
+[GeneratedDocument39]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3.GG1
+DItemRevisionGUID=
+
+[GeneratedDocument40]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3.GKO
+DItemRevisionGUID=
+
+[GeneratedDocument41]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3.GM2
+DItemRevisionGUID=
+
+[GeneratedDocument42]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3.GM3
+DItemRevisionGUID=
+
+[GeneratedDocument43]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3.GM4
+DItemRevisionGUID=
+
+[GeneratedDocument44]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3.GM5
+DItemRevisionGUID=
+
+[GeneratedDocument45]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3.GM11
+DItemRevisionGUID=
+
+[GeneratedDocument46]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3.GM12
+DItemRevisionGUID=
+
+[GeneratedDocument47]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3.GM14
+DItemRevisionGUID=
+
+[GeneratedDocument48]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3.GM16
+DItemRevisionGUID=
+
+[GeneratedDocument49]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3.GPB
+DItemRevisionGUID=
+
+[GeneratedDocument50]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3.GPT
+DItemRevisionGUID=
+
+[GeneratedDocument51]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3.GTL
+DItemRevisionGUID=
+
+[GeneratedDocument52]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3.GTO
+DItemRevisionGUID=
+
+[GeneratedDocument53]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3.GTP
+DItemRevisionGUID=
+
+[GeneratedDocument54]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3.GTS
+DItemRevisionGUID=
+
+[GeneratedDocument55]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3.LDP
+DItemRevisionGUID=
+
+[GeneratedDocument56]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3.REP
+DItemRevisionGUID=
+
+[GeneratedDocument57]
+DocumentPath=Project Outputs for buck_boost_synchronous\PCB3.RUL
+DItemRevisionGUID=
+
 [Configuration1]
 Name=Sources
 ParameterCount=0

@@ -316,9 +316,9 @@ static int healthy(const PsuControl *p){return !p->fault && !p->config_errors &&
 uint16_t PsuModes_FullMillivolts(const PsuModes *m){return (uint16_t)((m->chemistry==PSU_CELL_LIFEPO4?3650u:4200u)*m->cells);}
 uint16_t PsuModes_EndMilliamps(const PsuModes *m){uint16_t ma=m->current_ma/10u;return ma<20?20:ma;}
 void PsuModes_Init(PsuModes *m){memset(m,0,sizeof(*m));m->cells=1;m->hours=6;m->current_ma=500;m->lab_mv=5000;m->lab_ma=1000;m->solder.target=300;m->solder.sleep_target=200;}
-int PsuModes_Busy(const PsuModes *m,const PsuControl *p){return p->enabled || m->phase==PSU_CH_CHECK || m->solder_request;}
+__attribute__((noinline)) int PsuModes_Busy(const PsuModes *m,const PsuControl *p){return p->enabled || m->phase==PSU_CH_CHECK || m->solder_request || m->lab_pending;}
 static void finish(PsuModes *m,PsuControl *p,uint8_t phase,uint8_t reason){Psu_Disable(p);m->phase=phase;m->error=reason;m->tail_ms=0;m->solder_request=m->solder_on=0;}
-void PsuModes_Stop(PsuModes *m,PsuControl *p){
+__attribute__((noinline)) void PsuModes_Stop(PsuModes *m,PsuControl *p){
   if(m->mode==PSU_MODE_SOLDER){solder_stop(m,p,PSU_SOL_OK);return;}
   if(m->mode==PSU_MODE_CHARGE && (m->phase==PSU_CH_CHECK || p->enabled))finish(m,p,PSU_CH_STOP,PSU_CH_OK);
   else {Psu_Disable(p);m->solder_request=m->solder_on=0;}
@@ -348,6 +348,7 @@ static void target(PsuModes *m,PsuControl *p){
 int PsuModes_Start(PsuModes *m,PsuControl *p,uint32_t now){
   if(m->mode==PSU_MODE_VOLTMETER || PsuModes_Busy(m,p))return 0;
   if(now-m->changed_ms<100){m->error=PSU_CH_SWITCH;return 0;}
+  p->sustain_current_limit = m->mode == PSU_MODE_LAB;
   if(m->mode==PSU_MODE_LAB || m->mode==PSU_MODE_DUTY){int ok=Psu_Enable(p);if(ok){m->started_ms=now;m->was_active=0;m->run_seconds=m->run_fraction=0;}return ok;}
   if(!healthy(p)){m->error=PSU_CH_HEALTH;return 0;}
   if(m->mode==PSU_MODE_SOLDER){solder_begin(m,now);if(!m->solder_request)return 0;m->was_active=0;m->run_seconds=m->run_fraction=0;return 1;}

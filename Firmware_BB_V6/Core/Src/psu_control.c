@@ -146,7 +146,9 @@ void Psu_Tick1kHz(PsuControl *p) {
   /* Current mean square is produced by ADC callbacks, independently of TIM4. */
   if (healthy(p)) { if (p->ready_ms < 1000) ++p->ready_ms; } else p->ready_ms = 0;
   if (!p->enabled) return;
-  if (p->reference_v >= 1.5f && p->vout_raw < 0.3f && p->current_raw > p->current_set * 0.9f) {
+  /* LAB can supply a low-voltage load continuously in CC. */
+  if (!p->sustain_current_limit && p->reference_v >= 1.5f &&
+      p->vout_raw < 0.3f && p->current_raw > p->current_set * 0.9f) {
     if (++p->short_ms >= 500) trip(p, PSU_F_SHORT);
   } else p->short_ms = 0;
   if (!p->enabled) return;
@@ -177,8 +179,10 @@ void Psu_Tick1kHz(PsuControl *p) {
     p->cv_i=p->cc_i=p->cv_command=p->cc_command=0;
     p->state=PSU_CV;return;
   }
-  p->reference_v=limit(p->reference_v+(p->soft_off?-2.0f:1.0f)*p->settings.ramp_v_per_s/PSU_CONTROL_HZ,
-    p->soft_off?PSU_VOUT_MIN_V:0.0f,p->voltage_set);
+//  p->reference_v=limit(p->reference_v+(p->soft_off?-2.0f:1.0f)*p->settings.ramp_v_per_s/PSU_CONTROL_HZ,
+//    p->soft_off?PSU_VOUT_MIN_V:0.0f,p->voltage_set);
+	p->reference_v=limit(p->reference_v+(p->soft_off?-2.0f:1.0f)*p->settings.ramp_v_per_s/PSU_CONTROL_HZ,
+  0.0f, p->voltage_set);
   /* Hold only an output precharged above its target, or a downward setpoint
      edit. A normal CV overshoot must be corrected by the regulator: cutting
      PWM and clearing its integrator every +50 mV created repeated bursts.
@@ -245,7 +249,7 @@ void Psu_Tick1kHz(PsuControl *p) {
      Vout/Vin = D_buck_HO / D_boost_HO, NOT D_buck/(1-D_boost_HO). */
   if (selected <= 1.0f) { p->duty_buck = 0.90f * selected; p->duty_boost_ho = 0.90f; }
   else { p->duty_buck = 0.90f; p->duty_boost_ho = 0.90f / selected; }
-  if (p->duty_buck < 0.025f) p->duty_buck = p->duty_boost_ho = 0.0f;
+  if (p->duty_buck < 0.03f) p->duty_buck = p->duty_boost_ho = 0.0f;
   p->state = current_binding ? PSU_CC : p->reference_v<p->voltage_set?PSU_RAMP:PSU_CV;
 }
 

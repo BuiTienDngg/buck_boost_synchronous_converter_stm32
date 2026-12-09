@@ -25,6 +25,7 @@ typedef struct {
 
 typedef struct {
   uint8_t open_loop, input_nominal_v;
+  uint8_t sustain_current_limit;
   uint16_t manual_duty_pm;
   float vin, vout, current, temp_c;
   float vin_raw, vout_raw, current_raw;

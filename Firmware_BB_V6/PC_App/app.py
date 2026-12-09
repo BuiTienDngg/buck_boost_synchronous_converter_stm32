@@ -22,7 +22,7 @@ VN=timezone(timedelta(hours=7))
 class Studio(tk.Tk):
     def __init__(self,demo=False):
         super().__init__()
-        self.title('BB V6 · DC Power Studio');self.geometry('1160x810');self.minsize(1000,700);self.configure(bg=BG)
+        self.title('BB V6.89 · DC Power Studio');self.geometry('1160x810');self.minsize(1000,700);self.configure(bg=BG)
         self.events=queue.Queue();self.worker=None;self.connected=False;self.ready=False;self.demo=False
         self.settings=defaults();self.caps=dict(SCHEMA['caps']);self.revision=0;self.latest={};self.last_rx=0.;self.last_ms=None
         self.ramp_supported=False;self.solder_supported=False;self.solder_inputs={};self.thermal_inputs={};self.thermal_supported=False

@@ -68,7 +68,8 @@ def main(s):
     a=s.index('static void MX_TIM3_Init(void)\n{');z=s.index('static void MX_TIM4_Init(void)\n{',a)
     s=s[:a]+s[a:z].replace('TIM_OCPOLARITY_LOW','TIM_OCPOLARITY_HIGH')+s[z:]
 
-    s = re.sub(r'TIM_ENCODERMODE_TI12*\b', 'TIM_ENCODERMODE_TI12', s).replace('sConfig.IC1Filter = 0;', 'sConfig.IC1Filter = 8;').replace('sConfig.IC2Filter = 0;', 'sConfig.IC2Filter = 8;')
+    s = re.sub(r'TIM_ENCODERMODE_TI12*\b', 'TIM_ENCODERMODE_TI12', s)
+    s = re.sub(r'sConfig\.IC([12])Filter = \d+;', r'sConfig.IC\1Filter = 15;', s)
     s = s.replace('HAL_NVIC_SetPriority(EXTI4_IRQn, 0, 0);','HAL_NVIC_SetPriority(EXTI4_IRQn, 4, 0);').replace('HAL_NVIC_SetPriority(EXTI9_5_IRQn, 0, 0);','HAL_NVIC_SetPriority(EXTI9_5_IRQn, 4, 0);').replace('HAL_NVIC_SetPriority(EXTI15_10_IRQn, 0, 0);','HAL_NVIC_SetPriority(EXTI15_10_IRQn, 5, 0);')
     s = s.replace('GPIO_MODE_IT_RISING;', 'GPIO_MODE_IT_RISING_FALLING;')
     # Touch is removed; legacy PB13 stays LOW, PA6 carries heater PWM.
@@ -174,7 +175,7 @@ def ioc(s):
       'ADC1.SamplingTime-2\\#ChannelRegularConversion':'ADC_SAMPLETIME_239CYCLES_5',
       'ADC2.ContinuousConvMode':'ENABLE','Dma.ADC1.0.Priority':'DMA_PRIORITY_VERY_HIGH',
       'TIM1.Prescaler':'0','TIM1.Period':'7199','TIM1.AutoReloadPreload':'TIM_AUTORELOAD_PRELOAD_ENABLE',
-      'TIM2.EncoderMode':'TIM_ENCODERMODE_TI12','TIM2.IC1Filter':'8','TIM2.IC2Filter':'8',
+      'TIM2.EncoderMode':'TIM_ENCODERMODE_TI12','TIM2.IC1Filter':'15','TIM2.IC2Filter':'15',
       'TIM3.Prescaler':'0','TIM3.Period':'7199','TIM3.AutoReloadPreload':'TIM_AUTORELOAD_PRELOAD_ENABLE',
       'TIM4.Prescaler':'71','TIM4.Period':'999',
       'SPI1.Direction':'SPI_DIRECTION_2LINES',

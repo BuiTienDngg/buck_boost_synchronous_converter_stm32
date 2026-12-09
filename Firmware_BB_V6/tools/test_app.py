@@ -12,13 +12,14 @@ assert 'sConfig.SamplingTime = ADC_SAMPLETIME_239CYCLES_5;' in main
 gcc=shutil.which('arm-none-eabi-gcc');tools=Path(gcc).parent
 includes=['Core/Inc','Drivers/STM32F1xx_HAL_Driver/Inc','Drivers/CMSIS/Include','Drivers/CMSIS/Device/ST/STM32F1xx/Include','USB_DEVICE/App','USB_DEVICE/Target','Middlewares/ST/STM32_USB_Device_Library/Core/Inc','Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc']
 flags=['-mcpu=cortex-m3','-mthumb','-Os','-g','-std=c99','-ffunction-sections','-fdata-sections','-DUSE_HAL_DRIVER','-DSTM32F103xB']+['-I'+str(ROOT/p) for p in includes]
+encoder_only='--encoder' in sys.argv
 diagnostic='--diagnostic' in sys.argv
 if diagnostic:flags+=['-DPSU_LOW_SIDE_TEST=1']
 no_discharge='--no-discharge' in sys.argv
 if no_discharge:flags+=['-DPSU_DISCHARGE_ENABLED=0']
-name='application_diagnostic' if diagnostic else 'application_no_discharge' if no_discharge else 'application'
+name='encoder' if encoder_only else 'application_diagnostic' if diagnostic else 'application_no_discharge' if no_discharge else 'application'
 elf=BUILD/(name+'.elf');binary=elf.with_suffix('.bin')
-subprocess.run([gcc,*flags,*[str(ROOT/'Core/Src'/f'{name}.c') for name in ['psu_app','psu_control','psu_settings','psu_remote','psu_modes']],str(ROOT/'tests/app_fixture.c'),'-nostartfiles','--specs=nano.specs','--specs=nosys.specs','-Wl,-e,test_main','-Wl,-Ttext=0x10000','-Wl,-Tdata=0x20000000','-Wl,--gc-sections','-lm','-o',str(elf)],check=True)
+subprocess.run([gcc,*flags,*[str(ROOT/'Core/Src'/f'{name}.c') for name in ['psu_app','psu_control','psu_settings','psu_remote','psu_modes']],str(ROOT/'tests'/('encoder_fixture.c' if encoder_only else 'app_fixture.c')),'-nostartfiles','--specs=nano.specs','--specs=nosys.specs','-Wl,-e,test_main','-Wl,-Ttext=0x10000','-Wl,-Tdata=0x20000000','-Wl,--gc-sections','-lm','-o',str(elf)],check=True)
 symbols={p[2]:int(p[0],16) for l in subprocess.check_output([str(tools/'arm-none-eabi-nm.exe'),str(elf)],text=True).splitlines() if len(p:=l.split())==3 and p[1].lower()!='u'}
 # Read both flash and initialized RAM sections without a sparse 512 MB image.
 subprocess.run([str(tools/'arm-none-eabi-objcopy.exe'),'-O','binary','--only-section=.text','--only-section=.rodata',str(elf),str(binary)],check=True)
@@ -65,8 +66,8 @@ def trace_gate(uc,access,address,size,value,user):
     elif address==timer and value&9==9 and not(register(timer)&1):
         assert mode==0x7040 and register(timer+0x34)==0,'Discharge must hold buck IN low and use boost PWM2'
         assert register(timer+0x30)==0 and register(timer+0x28)==0,'OPM must have RCR=0 and PSC=0'
-        assert register(timer+0x2c)==2879 and not(value&2),'Unexpected OPM period or disabled update'
-        assert 144<=2880-register(timer+0x38)<=1440,'Shot width outside 2..20 us'
+        assert register(timer+0x2c)==2399 and not(value&2),'Unexpected OPM period or disabled update'
+        assert 144<=2400-register(timer+0x38)<=1440,'Shot width outside 2..20 us'
         assert gate['sd'] and register(timer+0x44)&0x8000,'Shot not driving IN pins'
         assert gate['loaded']==(0,register(timer+0x38)),'OPM started before both compares latched'
         stamp=register(symbols['now'])

@@ -122,7 +122,7 @@ static void timing_record(uint32_t source,uint32_t value){
   unlock(key);
 }
 /* Relay selects the mode independently of STOP/fault; PWM shutdown is separate. */
-static void solder_relay(uint8_t on){
+static __attribute__((noinline)) void solder_relay(uint8_t on){
   (void)on;
   HAL_GPIO_WritePin(GPIOC,GPIO_PIN_15,modes.mode==PSU_MODE_SOLDER?GPIO_PIN_SET:GPIO_PIN_RESET);
 }
@@ -283,7 +283,7 @@ static void actuator(void) {
     if (discharge.state == PSU_D_WAIT && HAL_GetTick() - discharge.started >= (uint32_t)control.settings.discharge_timeout)
       discharge_stop(PSU_D_TIMEOUT);
   }
-  else if (modes.mode!=PSU_MODE_VOLTMETER && discharge_actuator(HAL_GetTick())) { /* Hardware one-shot or its low-side decay interval. */ }
+  else if (PSU_DISCHARGE_ENABLED && modes.mode!=PSU_MODE_VOLTMETER && discharge_actuator(HAL_GetTick())) { /* Hardware one-shot or its low-side decay interval. */ }
   else if (modes.mode==PSU_MODE_VOLTMETER || PSU_LOW_SIDE_TEST || !control.enabled || control.duty_buck <= 0.0f) {
     /* Force BOTH IN pins low immediately, even if a nonzero compare is still
        active in the PWM preload registers. Keep low sides ON in normal OFF
@@ -513,9 +513,22 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *tim) {
     control.fault |= PSU_F_TIMING; Psu_Disable(&control);
   }
   Psu_Tick1kHz(&control);
+  /* Independent thermal hysteresis and current hold, including output OFF.
+     Count only consecutive fresh samples below 3 A at the 1 kHz control rate. */
+  static uint8_t hot;
+  static uint16_t hold;
+  if (!control.temp_valid || control.temp_age_ms >= 200u || control.temp_c > 30.0f)
+    hot=1;
+  else if (control.temp_c < 25.0f) hot=0;
+  if(control.current_raw>3.0f)hold=10u*PSU_CONTROL_HZ;
+  else if(hold){
+    if(control.current_raw<3.0f && control.adc_age_ms==1) --hold;
+    else hold=10u*PSU_CONTROL_HZ;
+  }
+  HAL_GPIO_WritePin(FAN_GPIO_Port,FAN_Pin,(hot || hold)?GPIO_PIN_SET:GPIO_PIN_RESET);
   if (control.soft_off) {
     if (control.vout_raw <= 0.3f ||
-        (control.reference_v <= 0.01f && control.duty_buck <= 0.0f) ||
+        (control.reference_v <= 0.01f && (modes.mode==PSU_MODE_SOLDER || control.duty_buck <= 0.0f)) ||
         control.vin_raw > control.settings.vin_max - 1.0f ||
         HAL_GetTick() - soft_off_ms > 10000u)
       {
@@ -525,7 +538,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *tim) {
         else stop_output(0);
       }
   }
-  if (discharge.state == PSU_D_WAIT && control.ready_ms >= 100 && !control.fault && !control.config_errors) {
+  if (PSU_DISCHARGE_ENABLED && discharge.state == PSU_D_WAIT && control.ready_ms >= 100 && !control.fault && !control.config_errors) {
     discharge.last_pulse = discharge.window = HAL_GetTick(); discharge.window_v = control.vout_raw;
     discharge.state = PSU_D_ACTIVE;
   }
@@ -654,7 +667,11 @@ static __attribute__((noinline)) void solder_lab_poll(void){
     modes.lab_pending=0;
     PsuModes_Stop(&modes,&control);
     if(expired)modes.solder.error=PSU_SOL_RAIL_TIMEOUT;
-  }else if(!control.enabled && control.vout_raw<=LAB_TRANSFER_LOW_V){
+  }else if(!control.enabled && !(TIM1->BDTR&TIM_BDTR_MOE) &&
+           (control.vout_raw<=LAB_TRANSFER_LOW_V ||
+            (!control.fault && control.ready_ms>=100 && control.vout_raw<1.5f))){
+    /* A healthy rail can retain ~1.3 V after PWM stops. Keep the stricter
+       0.3 V check for a transfer requested with a pre-existing fault. */
     if(++modes.lab_low_ms>=LAB_TRANSFER_SETTLE_MS){
       /* Power and heater OFF before PC15 changes; the saved LAB V/A is
          restored by Select without automatically enabling the output. */
@@ -1023,7 +1040,7 @@ void PsuApp_Init(void) {
   PsuModes_Init(&modes);
   HAL_GPIO_WritePin(GPIOC, GPIO_PIN_15|GPIO_PIN_14, GPIO_PIN_RESET);
   HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, PSU_LED_ACTIVE_LOW ? GPIO_PIN_SET : GPIO_PIN_RESET);
-  HAL_GPIO_WritePin(GPIOB, CS_Pin|T_CS_Pin, GPIO_PIN_SET);
+  HAL_GPIO_WritePin(GPIOB, CS_Pin, GPIO_PIN_SET);
   gpio.Pin=GPIO_PIN_11;gpio.Mode=GPIO_MODE_INPUT;gpio.Pull=GPIO_PULLUP;HAL_GPIO_Init(GPIOB,&gpio);
   gpio.Pin = GPIO_PIN_4|GPIO_PIN_5|GPIO_PIN_6|GPIO_PIN_7|GPIO_PIN_8|GPIO_PIN_13;
   gpio.Mode = GPIO_MODE_IT_RISING_FALLING; gpio.Pull = GPIO_PULLUP; HAL_GPIO_Init(GPIOB, &gpio);
@@ -1117,6 +1134,11 @@ void PsuApp_Poll(void) {
   if ((int32_t)(now - notice_until) >= 0) saved_notice = 0;
   if (now - last_draw >= 100u) {
     uint32_t started=HAL_GetTick();PsuApp_Snapshot(&display_view);
+    /* Show LAB ramp progress without changing the physical relay early. */
+    if(display_view.modes.lab_pending){
+      display_view.modes.mode=PSU_MODE_LAB;
+      display_view.control.soft_off=1;
+    }
     display_active=1;PsuDisplay_Update(&display_view);display_active=0;
     uint32_t elapsed=HAL_GetTick()-started;
     if(elapsed>max_display_ms)max_display_ms=elapsed;

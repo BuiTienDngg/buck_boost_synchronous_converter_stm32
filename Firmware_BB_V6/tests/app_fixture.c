@@ -175,7 +175,7 @@ int test_main(void){
   /* An unused input, even held, cannot arm output. */
   run(GPIO_PIN_12,1100);run(0,60);PsuApp_Snapshot(&s);
   CHECK(!s.control.enabled && s.edit_digit==0 && !s.edit_current);
-  CHECK(GPIOB->ODR&T_CS_Pin);
+  CHECK(!(GPIOB->ODR & FAN_Pin));
 #if PSU_LOW_SIDE_TEST
   CHECK(TIM1->BDTR&TIM_BDTR_MOE);CHECK(GPIOA->BSRR==SD_Pin && !(TIM3->CCR1 && (TIM3->CCMR1&TIM_CCMR1_OC1M)==TIM_OCMODE_PWM1));
   CHECK(TIM1->CCR1==0 && TIM1->CCR2==0);CHECK(TIM1->EGR==TIM_EGR_UG);

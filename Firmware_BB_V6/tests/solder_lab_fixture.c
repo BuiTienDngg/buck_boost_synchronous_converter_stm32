@@ -38,11 +38,11 @@ static void wait_source_off(void){
 int test_main(void){
   start_solder();request_lab();wait_source_off();
   /* Reference zero does not authorize routing a charged output to LAB. */
-  vout_code=30;run(0,40);snapshot();
-  CHECK(s.control.vout_raw>0.3f && s.modes.lab_pending && (GPIOC->ODR&GPIO_PIN_15));
+  vout_code=90;run(0,40);snapshot();
+  CHECK(s.control.vout_raw>1.5f && s.modes.lab_pending && (GPIOC->ODR&GPIO_PIN_15));
   vout_code=0;run(0,10);snapshot();CHECK(s.modes.lab_pending);
-  vout_code=30;run(0,3);snapshot();CHECK(!s.modes.lab_low_ms && s.modes.lab_pending);
-  vout_code=0;run(0,18);snapshot();CHECK(s.modes.mode==PSU_MODE_SOLDER && s.modes.lab_pending);
+  vout_code=90;run(0,3);snapshot();CHECK(!s.modes.lab_low_ms && s.modes.lab_pending);
+  vout_code=75;run(0,18);snapshot();CHECK(s.modes.mode==PSU_MODE_SOLDER && s.modes.lab_pending);
   run(0,6);snapshot();
   CHECK(s.modes.mode==PSU_MODE_LAB && !s.control.enabled && !s.modes.lab_pending);
   CHECK(!(GPIOC->ODR&GPIO_PIN_15) && !s.hardware.heater);
@@ -80,5 +80,29 @@ int test_main(void){
   CHECK(!s.hardware.heater && (GPIOC->ODR&GPIO_PIN_15));
   run(0,1000);vout_code=0;run(0,30);snapshot();
   CHECK(s.modes.mode==PSU_MODE_LAB && !s.control.enabled && !(GPIOC->ODR&GPIO_PIN_15));
+  /* Measured residual 1.39 V must allow LAB OFF, also when the rail
+     falls faster than the commanded ramp. */
+  start_solder();run(GPIO_PIN_13,30);vout_code=75;run(GPIO_PIN_13,1050);
+  run(0,60);snapshot();
+  CHECK(s.modes.mode==PSU_MODE_LAB && !s.control.enabled && !s.modes.lab_pending);
+  CHECK(!s.hardware.heater && !s.discharge_pulses && !(GPIOC->ODR&GPIO_PIN_15));
+
+  /* Current-only run-on with a cool NTC. 400 counts ~3.22 A. */
+  ntc=3600;run(0,600);CHECK(!(GPIOB->ODR & FAN_Pin));
+  current_code=400;run(0,5);CHECK(GPIOB->ODR & FAN_Pin);
+  current_code=0;run(0,5000);CHECK(GPIOB->ODR & FAN_Pin);
+  current_code=400;run(0,5);current_code=0;
+  run(0,9999);CHECK(GPIOB->ODR & FAN_Pin);
+  run(0,3);CHECK(!(GPIOB->ODR & FAN_Pin));
+  /* In the thermal dead band a current-only request still expires. */
+  ntc=3300;run(0,600);snapshot();
+  CHECK(s.control.temp_c>25 && s.control.temp_c<30 && !(GPIOB->ODR & FAN_Pin));
+  current_code=400;run(0,5);current_code=0;run(0,10002);
+  CHECK(!(GPIOB->ODR & FAN_Pin));
+  ntc=3100;current_code=400;run(0,600);current_code=0;
+  run(0,10002);CHECK(GPIOB->ODR & FAN_Pin);
+  ntc=3300;run(0,600);CHECK(GPIOB->ODR & FAN_Pin);
+  ntc=3600;run(0,600);CHECK(!(GPIOB->ODR & FAN_Pin));
+  ntc=0;run(0,30);CHECK(GPIOB->ODR & FAN_Pin);
   return 0;
 }

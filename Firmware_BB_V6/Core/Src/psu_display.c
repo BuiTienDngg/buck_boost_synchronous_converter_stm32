@@ -97,7 +97,7 @@ static void text_xy(unsigned x, unsigned y, const char *s, unsigned sx,unsigned 
     for(repeat=0;repeat<sy;++repeat) send(line,width*2);
   } cs(1);
 }
-static void text(unsigned x,unsigned y,const char *s,unsigned scale,uint16_t color,uint16_t bg){text_xy(x,y,s,scale,scale,color,bg);}
+static __attribute__((noinline)) void text(unsigned x,unsigned y,const char *s,unsigned scale,uint16_t color,uint16_t bg){text_xy(x,y,s,scale,scale,color,bg);}
 /* Cache rendered characters, never sensor floats. A normal refresh writes only
    changed glyph cells (including a space when text becomes shorter). */
 typedef struct { char text[48]; uint16_t fg,bg; uint8_t mark; } Field;
@@ -231,7 +231,7 @@ static void lcd_bus_init(void) {
 void PsuDisplay_Init(void) {
   lcd_bus_init();
   uint8_t v;
-  cs(1);HAL_GPIO_WritePin(GPIOB,T_CS_Pin,GPIO_PIN_SET);
+  cs(1);
   HAL_GPIO_WritePin(GPIOB,RESET_Pin,GPIO_PIN_RESET);HAL_Delay(20);
   HAL_GPIO_WritePin(GPIOB,RESET_Pin,GPIO_PIN_SET);HAL_Delay(120);
   command(0x01,0,0);HAL_Delay(120);command(0x11,0,0);HAL_Delay(120);

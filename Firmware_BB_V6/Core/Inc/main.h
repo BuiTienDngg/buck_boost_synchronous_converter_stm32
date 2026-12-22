@@ -67,8 +67,8 @@ void Error_Handler(void);
 #define CS_GPIO_Port GPIOB
 #define solder_stand_Pin GPIO_PIN_11
 #define solder_stand_GPIO_Port GPIOB
-#define T_CS_Pin GPIO_PIN_12
-#define T_CS_GPIO_Port GPIOB
+#define FAN_Pin GPIO_PIN_12
+#define FAN_GPIO_Port GPIOB
 #define HEATER_LEGACY_OFF_Pin GPIO_PIN_13
 #define HEATER_LEGACY_OFF_GPIO_Port GPIOB
 
